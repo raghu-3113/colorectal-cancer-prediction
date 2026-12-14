@@ -83,14 +83,17 @@ def check_models(page: Page) -> None:
 
 
 def check_layout(page: Page) -> None:
+    pages = {"Overview": "Cohort overview", "Model lab": "Model lab", "Methodology": "Methodology"}
     for width in (320, 390, 600, 768, 912, 1024, 1440):
         page.set_viewport_size({"width": width, "height": 850})
-        for name in ("Overview", "Model lab", "Methodology"):
+        for name, heading in pages.items():
             page.get_by_role("navigation").get_by_text(name, exact=True).click()
-            expect(page.locator("main h1:visible")).to_have_count(1)
+            # The previous view can still be visible before the hashchange handler runs.
+            expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, name)
             for table in page.locator(".scroll:visible").all():
-                assert table.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, name)
+                dims = table.evaluate("el => [el.scrollWidth, el.clientWidth]")
+                assert dims[0] <= dims[1] + 1, (width, name, dims)
 
 
 def run() -> None:
