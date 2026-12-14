@@ -1,5 +1,7 @@
 # CRC Atlas · Colorectal cancer outcomes
 
+[Open the interactive dashboard](https://raghu-3113.github.io/colorectal-cancer-prediction/)
+
 CRC Atlas explores two separate questions. Can models distinguish recorded survival status in 89,945 cases? How does estimated survival change with follow-up in a historical trial of 929 participants?
 
 **The original cohort illustrates why accuracy can mislead.** Predicting “Survived” for every test record gets 74.87% accuracy. The trained models achieve ROC AUC values of 0.502–0.506, close to chance. These results do not support individual predictions.
