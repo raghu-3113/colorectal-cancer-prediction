@@ -196,6 +196,14 @@ function theme(dark) {
   button.onclick = () => theme(!dark);
 }
 
+async function readReport(name) {
+  const embedded = byId(name + "-data");
+  if (embedded) return JSON.parse(embedded.textContent);
+  const response = await fetch(name + ".json");
+  if (!response.ok) throw new Error("Missing " + name);
+  return response.json();
+}
+
 async function start() {
   document.querySelector(".skip").onclick = event => {
     event.preventDefault();
@@ -203,9 +211,7 @@ async function start() {
   };
   theme(matchMedia("(prefers-color-scheme: dark)").matches);
   try {
-    const response = await fetch("report.json");
-    if (!response.ok) throw new Error("Missing report");
-    const report = await response.json();
+    const report = await readReport("report");
     if (report.schema !== 1 || !report.cohorts?.length || !report.cohorts.every(row =>
       /^[A-Za-z ]+$/.test(row.region) && ["I", "II", "III", "IV"].includes(row.stage) &&
       Number.isInteger(row.age) && [row.survived, row.deceased].every(n => Number.isSafeInteger(n) && n >= 10)
@@ -226,9 +232,7 @@ start();
 
 async function loadTrial() {
   try {
-    const response = await fetch("trial.json");
-    if (!response.ok) throw new Error("Missing trial");
-    const report = await response.json();
+    const report = await readReport("trial");
     const { curve, experiment } = report;
     if (report.schema !== 1 || curve.length !== 21 || experiment.day !== 1095 ||
         experiment.calibration.length !== 5 ||

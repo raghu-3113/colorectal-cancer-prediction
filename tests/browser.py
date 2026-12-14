@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -119,6 +119,23 @@ def check_layout(page: Page) -> None:
                 assert dims[0] <= dims[1] + 1, (width, name, dims)
 
 
+def check_offline(browser: Browser) -> None:
+    """Load only the exported HTML bytes and exercise all four views without networking."""
+    page = browser.new_page(color_scheme="light", offline=True)
+    errors, requests = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    page.on("request", lambda request: requests.append(request.url))
+    page.set_content((ROOT / "dist" / "CRC-Atlas.html").read_text(encoding="utf-8"))
+    check_overview(page)
+    check_models(page)
+    check_trial(page)
+    check_layout(page)
+    assert not errors, errors
+    assert not requests, requests
+    page.close()
+
+
 def run() -> None:
     handler = partial(SimpleHTTPRequestHandler, directory=str(WEB))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -149,9 +166,10 @@ def run() -> None:
         page.reload()
         expect(page.locator("#loading")).to_contain_text("Analysis unavailable")
         expect(page.locator("#overview")).to_be_hidden()
+        check_offline(browser)
         browser.close()
         server.shutdown()
-        print("Passed overview, export, model thresholds, trial, navigation, layout, privacy and error checks.")
+        print("Passed overview, export, model thresholds, trial, navigation, layout, privacy, errors and offline checks.")
 
 
 if __name__ == "__main__":

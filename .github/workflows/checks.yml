@@ -58,4 +58,5 @@ jobs:
       - name: Rebuild and exercise the dashboard
         run: |
           python -m crc.build
+          python -m crc.offline
           python tests/browser.py

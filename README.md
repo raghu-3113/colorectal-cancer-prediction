@@ -12,13 +12,17 @@ CRC Atlas explores two separate questions. Can models distinguish recorded survi
 
 ## Run the dashboard
 
-The repository includes a generated [report](web/report.json). With Python 3.12, start a local server from the repository root. The dashboard needs no package installation, database or credentials.
+**For an interview or offline demo**, run `python -m crc.offline` from the project root, then open `dist/CRC-Atlas.html` in a browser. The file contains both aggregate reports, the charts, icons and all four views. It needs no server or network. External references still require internet access. Regenerate it after changing the reports or UI.
+
+**For local development**, serve the static files over HTTP.
+
+The repository includes both [cohort](web/report.json) and [trial](web/trial.json) reports. Use Python 3.12 from the repository root. No package installation, database or credentials are required.
 
 ```bash
 python -m http.server 3000 --bind 127.0.0.1 --directory web
 ```
 
-Open [localhost:3000](http://127.0.0.1:3000/) in a modern browser. Use HTTP because browsers restrict modules and JSON requests when opening files directly.
+Open [localhost:3000](http://127.0.0.1:3000/) in a modern browser. The source files in the web folder use JavaScript modules and JSON requests, which need HTTP.
 
 - **Overview** filters by region, stage and age decade. Compare counts with shares, focus a bar for exact values or switch the breakdown table between dimensions. Export CSV downloads the selected grouped counts.
 - **Model lab** compares four fixed classifiers. Move the decision threshold to see which errors change. The held-out population stays fixed when you change the overview filters.
@@ -132,12 +136,13 @@ To run the notebook in a Jupyter-compatible editor, install `python -m pip insta
 python -m unittest discover -s tests -v
 python -m pip install -r requirements-browser.txt
 python -m playwright install chromium
+python -m crc.offline
 python tests/browser.py
 ```
 
 Set `CRC_TRIAL_FILE` to a local copy of the pinned CSV to include the full trial rebuild test. Otherwise the suite skips that one optional integration check. CI stages the pinned file in its temporary directory.
 
-The browser suite starts its own loopback server and checks filtering, keyboard interaction, export contents, threshold calculations, mobile layout and invalid report handling. It can also use an existing Chromium executable via `CHROMIUM_PATH`.
+The browser suite exercises the single-file export with networking disabled. It also starts its own loopback server and checks filtering, keyboard interaction, export contents, threshold calculations, mobile layout and invalid report handling. It can also use an existing Chromium executable via `CHROMIUM_PATH`.
 
 For changes to the experiment, update the tests, regenerate the report and reconcile the table above. For UI changes, check both color themes and refresh affected screenshots from the running site. Keep patient-level examples, credentials, model pickles and notebook output out of pull requests.
 
