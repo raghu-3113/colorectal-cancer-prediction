@@ -6,7 +6,8 @@
 2. **Show the distribution.** Open Overview and point out that roughly three in four cases are labeled Survived. Choose Europe to see the age breakdown. Toggle Count and Share to separate the number of records from the outcome mix.
 3. **Challenge the headline metric.** Open Model lab, choose Prior baseline and set the threshold to 0.50. The classifier gets 13,468 test records right while missing all 4,521 Deceased records. Ask which error an accuracy-only review would overlook.
 4. **Change one decision.** Move the prior threshold from 0.74 to 0.75. Every prediction flips because the baseline gives everyone the same score. Choose Balanced logistic at 0.50 and compare the two recall values. Class weighting changes the decisions while the ranking stays near chance.
-5. **Close with the engineering decision.** Show the Methodology tab and [model code](../crc/modeling.py). The project ships an evaluation tool. An individual prognosis endpoint would have no demonstrated benefit here.
+5. **Change the question.** In Follow-up, switch between one and five years. The original file cannot support those estimates. The separate colon trial has follow-up and a censoring indicator. Explain why 929 people contribute to the curve and only 928 to the three-year classifier.
+6. **Close with the engineering decision.** Show the Methodology tab and [model code](../crc/modeling.py). The project ships an evaluation tool. An individual prognosis endpoint would have no demonstrated benefit here.
 
 ## Questions worth preparing for
 
@@ -44,6 +45,16 @@ The data is fixed, and the UI only needs grouped counts and evaluation summaries
 
 [Python tests](../tests/test_pipeline.py) exercise malformed inputs, duplicate IDs, forbidden features, training-only statistics, small-cell rejection and threshold ties. The [browser suite](../tests/browser.py) checks the exported data, matrix counts, layout and report failure state. A source fingerprint ties the committed report to the checked-in CSV.
 
-### What remains unknown?
+### How do you explain the second experiment?
+
+The historical trial records recurrence and death separately. Restricting to the death endpoint avoids double-counting participants. Kaplan–Meier estimation uses each participant's time at risk. Someone lost to follow-up after one year still contributes that year. Their three-year outcome is unknown unless death was observed by then.
+
+The three-year logistic model achieved a mean AUC of 0.632 in five stratified folds. The dashboard compares predicted and observed death fractions within five groups. The training prior scored 0.2195 in mean squared error versus 0.2102 for the model. The cohorts, time windows and positive labels differ, so comparing 0.632 to the original AUC as an improvement would be misleading.
+
+### How much uncertainty is there?
+
+The trial curve has pointwise Greenwood intervals. The original classifiers have DeLong intervals for ranking performance on the test set. Each trained classifier’s interval contains 0.5. Neither type of interval accounts for a new population, different treatments or all training variation.
+
+### What remains unknown about the original data?
 
 The original data source, sampling procedure, event times, follow-up, censoring and reuse rights are undocumented. Unique sequential IDs cannot establish that the data is anonymous, synthetic or representative. The descriptive percentages apply only to these records. Future work would require verified permissions, an explicit outcome definition and an external cohort.
