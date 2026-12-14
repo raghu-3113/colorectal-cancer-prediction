@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
@@ -57,6 +58,29 @@ def threshold_counts(y_true: np.ndarray, scores: np.ndarray) -> dict[str, list[i
     return counts
 
 
+def auc_interval(y_true: np.ndarray, scores: np.ndarray) -> list[float] | None:
+    """DeLong normal interval for one fixed score vector on independent test rows."""
+    positive = np.sort(scores[y_true == 1])
+    negative = np.sort(scores[y_true == 0])
+    if min(len(positive), len(negative)) < 2 or np.ptp(scores) == 0:
+        return None
+
+    def below(reference, query):
+        # Average both boundaries so a tie contributes half a concordant pair.
+        left = np.searchsorted(reference, query, side="left")
+        right = np.searchsorted(reference, query, side="right")
+        return (left + right) / (2 * len(reference))
+
+    by_positive = below(negative, positive)
+    by_negative = 1 - below(positive, negative)
+    variance = (
+        by_positive.var(ddof=1) / len(positive)
+        + by_negative.var(ddof=1) / len(negative)
+    )
+    width = norm.ppf(0.975) * np.sqrt(variance)
+    return np.clip(by_positive.mean() + np.array([-width, width]), 0, 1).tolist()
+
+
 def evaluate(frame: pd.DataFrame) -> dict:
     """Compare fixed candidates without selecting or tuning on the test set."""
     x = frame[FEATURES]
@@ -78,6 +102,7 @@ def evaluate(frame: pd.DataFrame) -> dict:
                 "cv_auc": float(auc.mean()),
                 "cv_sd": float(auc.std()),
                 "test_auc": float(roc_auc_score(y_test, scores)),
+                "test_auc_ci": auc_interval(y_test, scores),
                 "accuracy": accuracy_score(y_test, predictions),
                 "balanced_accuracy": balanced_accuracy_score(y_test, predictions),
                 "brier": brier_score_loss(y_test, scores),

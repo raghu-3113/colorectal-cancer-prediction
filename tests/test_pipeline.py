@@ -14,7 +14,7 @@ from sklearn.model_selection import cross_val_score
 
 from crc.build import OUTPUT, build
 from crc.data import DATASET, FEATURES, TARGET, cohort_counts, load_data
-from crc.modeling import candidates, evaluate, threshold_counts
+from crc.modeling import auc_interval, candidates, evaluate, threshold_counts
 
 
 class DataTests(unittest.TestCase):
@@ -93,6 +93,17 @@ class DataTests(unittest.TestCase):
         for model in result["models"].values():
             self.assertEqual(len(model["fold_auc"]), 5)
             self.assertTrue(0 <= model["brier"] <= 1)
+
+    def test_auc_interval_includes_ties_and_constant_baseline(self):
+        y = np.repeat([0, 1], 40)
+        scores = np.tile([0.1, 0.5, 0.5, 0.8], 20)
+        self.assertIsNone(auc_interval(y, np.ones(80)))
+        # Compare to direct pairwise rankings on this small fixture.
+        p, n = scores[y == 1, None], scores[y == 0]
+        wins = (p > n) + 0.5 * (p == n)
+        se = np.sqrt(sum(wins.mean(axis).var(ddof=1) / 40 for axis in (0, 1)))
+        expected = wins.mean() + np.array([-1.959964, 1.959964]) * se
+        np.testing.assert_allclose(auc_interval(y, scores), expected)
 
     def test_exact_threshold_ties_and_extremes(self):
         y = np.array([0, 0, 0, 1, 1, 1])
