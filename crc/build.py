@@ -32,6 +32,11 @@ def build(source: Path = DATASET, output: Path = OUTPUT) -> None:
         "cohorts": groups,
         "evaluation": evaluate(frame),
     }
+    save_report(report, output)
+
+
+def save_report(report: dict, output: Path) -> None:
+    """Write valid JSON atomically to keep an interrupted build from breaking the site."""
     payload = json.dumps(report, allow_nan=False, indent=2) + "\n"
     with NamedTemporaryFile(dir=output.parent, mode="w", encoding="utf-8", delete=False) as tmp:
         tmp.write(payload)
