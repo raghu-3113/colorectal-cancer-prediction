@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>CRC Atlas · Colorectal cancer survival analysis</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="shell top">
+      <a class="brand" href="#overview"><img src="mark.svg" width="36" height="36" alt="">CRC Atlas</a>
+      <nav aria-label="Analysis">
+        <a href="#overview"><svg aria-hidden="true"><use href="icons.svg#grid"/></svg>Overview</a>
+        <a href="#models"><svg aria-hidden="true"><use href="icons.svg#model"/></svg>Model lab</a>
+        <a href="#methods"><svg aria-hidden="true"><use href="icons.svg#book"/></svg>Methodology</a>
+      </nav>
+      <div class="tools">
+        <a href="https://github.com/raghu-3113/colorectal-cancer-prediction" target="_blank" rel="noopener noreferrer">GitHub<svg aria-hidden="true"><use href="icons.svg#link"/></svg></a>
+        <button id="theme" aria-label="Switch color theme"><svg aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main class="shell" id="main" tabindex="-1">
+    <p id="loading" role="status">Loading the analysis…</p>
+    <section id="overview" hidden>
+      <div class="intro">
+        <div>
+          <h1>Cohort overview</h1>
+          <p>Explore recorded survival status across colorectal cancer cases.</p>
+        </div>
+        <button class="primary" id="export"><svg aria-hidden="true"><use href="icons.svg#download"/></svg>Export CSV</button>
+      </div>
+      <div class="filters" role="group" aria-label="Filter cohort">
+        <label class="select">
+          <svg aria-hidden="true"><use href="icons.svg#globe"/></svg>
+          <select id="region" aria-label="Region"><option value="">All regions</option></select>
+          <svg aria-hidden="true"><use href="icons.svg#down"/></svg>
+        </label>
+        <label class="select">
+          <svg aria-hidden="true"><use href="icons.svg#stage"/></svg>
+          <select id="stage" aria-label="Diagnosis stage"><option value="">All stages</option></select>
+          <svg aria-hidden="true"><use href="icons.svg#down"/></svg>
+        </label>
+        <label class="select">
+          <svg aria-hidden="true"><use href="icons.svg#age"/></svg>
+          <select id="age" aria-label="Age group"><option value="">All ages</option></select>
+          <svg aria-hidden="true"><use href="icons.svg#down"/></svg>
+        </label>
+        <button id="reset"><svg aria-hidden="true"><use href="icons.svg#reset"/></svg>Reset filters</button>
+        <span class="context"><svg aria-hidden="true"><use href="icons.svg#info"/></svg>Educational use only</span>
+      </div>
+      <div class="metrics" aria-live="polite" aria-atomic="true">
+        <article class="card metric blue">
+          <svg aria-hidden="true"><use href="icons.svg#people"/></svg>
+          <h2>Total records</h2><strong id="total"></strong><p id="share"></p>
+        </article>
+        <article class="card metric teal">
+          <svg aria-hidden="true"><use href="icons.svg#heart"/></svg>
+          <h2>Survived</h2><strong id="survived"></strong><p id="survivedCount"></p>
+        </article>
+        <article class="card metric violet">
+          <svg aria-hidden="true"><use href="icons.svg#circle"/></svg>
+          <h2>Deceased</h2><strong id="deceased"></strong><p id="deceasedCount"></p>
+        </article>
+        <article class="card metric amber">
+          <svg aria-hidden="true"><use href="icons.svg#stage"/></svg>
+          <h2>Stage III or IV</h2><strong id="late"></strong><p id="lateCount"></p>
+        </article>
+      </div>
+      <div class="charts">
+        <article class="card">
+          <div class="row">
+            <h2 id="barTitle">Survival status by region</h2>
+            <div class="switch" role="group" aria-label="Bar units">
+              <button id="counts" aria-pressed="true">Count</button>
+              <button id="shares" aria-pressed="false">Share</button>
+            </div>
+          </div>
+          <div class="legend"><span><i></i>Survived</span><span><i></i>Deceased</span></div>
+          <div id="bars"></div>
+        </article>
+        <article class="card">
+          <h2>Stage at diagnosis</h2>
+          <p class="subtitle">Distribution within the selected cohort</p>
+          <div id="ring"></div>
+        </article>
+      </div>
+      <article class="card breakdown">
+        <div class="row">
+          <h2>Cohort breakdown</h2>
+          <label class="select compact">
+            <select id="group" aria-label="Group table by">
+              <option value="age">By age group</option>
+              <option value="region">By region</option>
+              <option value="stage">By stage</option>
+            </select>
+            <svg aria-hidden="true"><use href="icons.svg#down"/></svg>
+          </label>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Cohort data">
+          <table>
+            <thead><tr><th id="dimension">Age group</th><th>Records</th><th>Survived</th><th>Deceased</th><th>Survived (%)</th></tr></thead>
+            <tbody id="groups"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+    <section id="models" hidden>
+      <div class="intro">
+        <div><h1>Model lab</h1><p>Compare classifiers on a fixed test set. Cohort filters do not change these results.</p></div>
+        <span id="testSize" class="badge"></span>
+      </div>
+      <aside><svg aria-hidden="true"><use href="icons.svg#info"/></svg>
+        <div><h2>Accuracy hides the class imbalance</h2>
+          <p id="finding"></p>
+        </div>
+      </aside>
+      <article class="card">
+        <h2>Model comparison</h2>
+        <p class="subtitle">Five-fold ROC AUC uses training data. Test accuracy uses a 0.50 threshold. Lower Brier scores are better.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Comparison metrics">
+          <table>
+            <thead><tr><th>Classifier</th><th>CV AUC ± SD</th><th>Test AUC</th><th>Accuracy</th><th>Balanced accuracy</th><th>Brier score</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </article>
+      <div class="lab">
+        <article class="card">
+          <h2>Threshold explorer</h2>
+          <label class="label" for="classifier">Classifier</label>
+          <div class="select compact">
+            <select id="classifier"></select>
+            <svg aria-hidden="true"><use href="icons.svg#down"/></svg>
+          </div>
+          <div class="row label">
+            <label for="threshold">Decision threshold</label>
+            <output for="threshold" id="cutoff"></output>
+          </div>
+          <input type="range" min="0" max="100" value="50" id="threshold">
+          <div class="row endpoints"><span>0.00</span><span>1.00</span></div>
+          <p class="subtitle">Scores at or above the threshold predict “Survived”. Explore how the types of errors change. These scores have no clinical interpretation.</p>
+        </article>
+        <article class="card">
+          <h2>Confusion matrix</h2>
+          <div id="matrix" aria-live="polite" aria-atomic="true">
+            <table>
+              <thead><tr><th>Actual ↓</th><th>Predicted<br>Survived</th><th>Predicted<br>Deceased</th></tr></thead>
+              <tbody>
+                <tr><th>Survived</th><td id="tp"></td><td id="fn"></td></tr>
+                <tr><th>Deceased</th><td id="fp"></td><td id="tn"></td></tr>
+              </tbody>
+            </table>
+            <div class="scores">
+              <p>Accuracy<strong id="accuracy"></strong></p>
+              <p>Survived recall<strong id="sensitivity"></strong></p>
+              <p>Deceased recall<strong id="specificity"></strong></p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section id="methods" hidden>
+      <div class="intro"><div><h1>Methodology</h1><p>What the data can tell us and how the experiment works.</p></div></div>
+      <aside><svg aria-hidden="true"><use href="icons.svg#info"/></svg>
+        <div><h2>Scope of the analysis</h2>
+          <p>Every record describes a diagnosed case. The dataset has no cancer-free comparison group, defined survival horizon or censoring indicator. The labels cannot establish cancer risk or an individual prognosis.</p>
+        </div>
+      </aside>
+      <div class="notes">
+        <article class="card"><h2>01 &nbsp; Validate the cohort</h2>
+          <p>The build checks unique identifiers, known categories and complete required fields. The dashboard receives grouped counts by age decade, region, diagnosis stage and outcome. Each published cell contains at least ten records per outcome.</p>
+          <p>The original source, collection methods and reuse terms are undocumented. Treat the distributions as descriptions of this file alone.</p>
+        </article>
+        <article class="card"><h2>02 &nbsp; Limit the inputs</h2>
+          <p>We assume these features were available at diagnosis. Their timing is unverified. IDs, region, treatments, follow-up and recurrence stay out of the models.</p>
+          <p id="features"></p>
+        </article>
+        <article class="card"><h2>03 &nbsp; Keep test data separate</h2>
+          <p id="split"></p>
+          <p>The baseline gives every case the training survival fraction. Logistic regression estimates a linear relationship in log odds. Class balancing gives more weight to rare labels. Boosted trees can capture interactions.</p>
+        </article>
+        <article class="card"><h2>04 &nbsp; Read the metrics</h2>
+          <p>ROC AUC measures how often a randomly chosen Survived case ranks above a Deceased case, giving ties half credit. A constant score gets 0.5. The fold standard deviation (SD) describes variation across splits.</p>
+          <p>Balanced accuracy averages recall across the two labels. The Brier score measures mean squared error between scores and binary outcomes. Neither metric establishes clinical validity.</p>
+        </article>
+      </div>
+      <article class="card provenance"><h2>Report provenance</h2><p id="versions"></p><p>Dataset SHA-256 &nbsp;<code id="hash"></code></p></article>
+    </section>
+  </main>
+  <footer class="shell">Educational analysis only. The source has no defined follow-up period. Do not use for medical decisions.</footer>
+</body>
+</html>
