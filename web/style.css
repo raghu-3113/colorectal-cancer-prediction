@@ -279,3 +279,39 @@ code { overflow-wrap: anywhere; }
   #groups tr, #results tr { grid-template-columns: 1fr; }
   #results td { flex-direction: row; justify-content: space-between; }
 }
+.trial-note { margin-bottom: 20px; }
+.trial-note p { margin-top: 10px; line-height: 1.65; color: var(--text); }
+#curve { position: relative; flex: 1; min-height: 218px; margin: 16px 0 6px; }
+#curve svg { position: absolute; width: 100%; height: 100%; fill: var(--muted); stroke: none; font-size: 12px; }
+#curve line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+#curve line.marker { stroke: var(--accent); stroke-width: 1.5; }
+.legend span + span .interval { background: var(--survived); opacity: .35; }
+#estimate { font-size: 40px; color: var(--accent); margin: 13px 0 0; letter-spacing: -1.5px; }
+#follow-up dl { font-size: 14px; color: var(--text); margin: 16px 0; }
+#follow-up dl div { display: flex; justify-content: space-between; padding: 12px 0; gap: 12px; border-bottom: 1px solid var(--line); }
+#follow-up dd { font-weight: 700; color: var(--ink); margin: 0; white-space: nowrap; }
+#bands { margin-top: 16px; }
+#bands td, #bands th { padding: 9px; }
+#bands td:nth-child(3) { color: var(--accent); font-weight: 600; }
+@media (max-width: 1030px) {
+  #models .scroll th, #models .scroll td { padding-inline: 6px; }
+  .top { gap: 19px; }
+  nav { gap: 14px; }
+  #follow-up .row { flex-wrap: wrap; }
+}
+@media (max-width: 740px) {
+  .top { gap: 0; }
+  nav { gap: 0; font-size: 12px; justify-content: space-between; }
+}
+@media (max-width: 510px) {
+  #follow-up .row { gap: 10px; }
+  #follow-up .legend { gap: 10px; font-size: 11px; flex-wrap: wrap; }
+  #follow-up dl { font-size: 12px; }
+  #bands td, #bands th { padding: 8px 3px; font-size: 11px; }
+  #follow-up #curve svg { font-size: 11px; }
+}
+@media (max-width: 370px) {
+  nav { font-size: 11px; }
+  #estimate { font-size: 32px; }
+  #bands td, #bands th { font-size: 10px; }
+}

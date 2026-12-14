@@ -1,4 +1,4 @@
-import { bars, count, donut, percent } from "./charts.js";
+import { bars, count, donut, percent, survivalPlot } from "./charts.js";
 
 const byId = id => document.getElementById(id);
 const set = (id, text) => { byId(id).textContent = text; };
@@ -139,8 +139,10 @@ function modelLab({ models, test_size: size, test_survived: positives }) {
   set("finding", `Always predicting “Survived” gets ${(baseline.accuracy * 100).toFixed(2)}% accuracy. The trained models score ${fixed(Math.min(...auc))}–${fixed(Math.max(...auc))} ROC AUC, close to chance (0.500). These results do not support individual predictions.`);
   for (const [name, model] of Object.entries(models)) {
     selector.add(new Option(name));
+    const bounds = model.test_auc_ci?.map(fixed).join("–");
+    const aucLabel = bounds ? fixed(model.test_auc) + " (" + bounds + ")" : fixed(model.test_auc);
     byId("results").append(tableRow("results", name, [
-      `${fixed(model.cv_auc)} ± ${fixed(model.cv_sd)}`, fixed(model.test_auc),
+      `${fixed(model.cv_auc)} ± ${fixed(model.cv_sd)}`, aucLabel,
       percent(model.accuracy), percent(model.balanced_accuracy), fixed(model.brier),
     ]));
   }
@@ -211,6 +213,7 @@ async function start() {
     modelLab(report.evaluation);
     methodology(report);
     overview(report.cohorts);
+    loadTrial();
     byId("loading").hidden = true;
     window.addEventListener("hashchange", navigate);
     navigate();
@@ -220,3 +223,51 @@ async function start() {
 }
 
 start();
+
+async function loadTrial() {
+  try {
+    const response = await fetch("trial.json");
+    if (!response.ok) throw new Error("Missing trial");
+    const report = await response.json();
+    const { curve, experiment } = report;
+    if (report.schema !== 1 || curve.length !== 21 || experiment.day !== 1095 ||
+        experiment.calibration.length !== 5 ||
+        !curve.every((point, i) => point.quarter === i && point.lower >= 0 &&
+          point.lower <= point.estimate && point.estimate <= point.upper && point.upper <= 1)) {
+      throw new Error("Invalid trial");
+    }
+    let year = 3;
+    const controls = document.querySelectorAll("[data-year]");
+    function draw() {
+      const point = curve[year * 4];
+      set("landmark", year + "-year survival");
+      set("estimate", percent(point.estimate));
+      set("interval", "95% CI  " + percent(point.lower) + " – " + percent(point.upper));
+      set("atRisk", count(point.at_risk));
+      set("days", count(point.day));
+      for (const button of controls) {
+        button.setAttribute("aria-pressed", String(Number(button.dataset.year) === year));
+      }
+      survivalPlot(byId("curve"), curve, point);
+    }
+    for (const button of controls) {
+      button.onclick = () => { year = Number(button.dataset.year); draw(); };
+    }
+    set("participants", count(report.participants));
+    set("known", experiment.deaths + " deaths among " + experiment.eligible +
+        " known outcomes by day " + count(experiment.day) + ". Early censoring excluded " +
+        experiment.unknown + " participant from classification.");
+    set("trialAuc", experiment.mean_auc.toFixed(3) + " ± " + experiment.sd_auc.toFixed(3));
+    set("trialBrier", experiment.brier.toFixed(4));
+    set("trialPrior", experiment.prior_brier.toFixed(4));
+    byId("bandRows").replaceChildren(...experiment.calibration.map((band, i) =>
+      tableRow("bandRows", String(i + 1), [count(band.n), percent(band.predicted), percent(band.observed)])
+    ));
+    draw();
+    byId("trialData").hidden = false;
+    byId("trialStatus").hidden = true;
+    new ResizeObserver(draw).observe(byId("curve"));
+  } catch {
+    set("trialStatus", "Follow-up data unavailable. Restore trial.json or rebuild the trial analysis. The original cohort is still available.");
+  }
+}

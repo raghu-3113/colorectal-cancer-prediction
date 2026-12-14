@@ -19,6 +19,7 @@
       <nav aria-label="Analysis">
         <a href="#overview"><svg aria-hidden="true"><use href="icons.svg#grid"/></svg>Overview</a>
         <a href="#models"><svg aria-hidden="true"><use href="icons.svg#model"/></svg>Model lab</a>
+        <a href="#follow-up"><svg aria-hidden="true"><use href="icons.svg#age"/></svg>Follow-up</a>
         <a href="#methods"><svg aria-hidden="true"><use href="icons.svg#book"/></svg>Methodology</a>
       </nav>
       <div class="tools">
@@ -124,10 +125,10 @@
       </aside>
       <article class="card">
         <h2>Model comparison</h2>
-        <p class="subtitle">Five-fold ROC AUC uses training data. Test accuracy uses a 0.50 threshold. Lower Brier scores are better.</p>
+        <p class="subtitle">Five-fold ROC AUC uses training data. Test AUC intervals use DeLong’s method. Accuracy uses a 0.50 threshold. Lower Brier scores are better.</p>
         <div class="scroll" tabindex="0" role="region" aria-label="Comparison metrics">
           <table>
-            <thead><tr><th>Classifier</th><th>CV AUC ± SD</th><th>Test AUC</th><th>Accuracy</th><th>Balanced accuracy</th><th>Brier score</th></tr></thead>
+            <thead><tr><th>Classifier</th><th>CV AUC ± SD</th><th>Test AUC (95% CI)</th><th>Accuracy</th><th>Balanced accuracy</th><th>Brier score</th></tr></thead>
             <tbody id="results"></tbody>
           </table>
         </div>
@@ -167,10 +168,73 @@
         </article>
       </div>
     </section>
+    <section id="follow-up" hidden>
+      <div class="intro">
+        <div>
+          <h1>Survival over time</h1>
+          <p>Separate historical trial · Stage C colon cancer · All trial arms combined</p>
+        </div>
+        <a class="badge" href="https://github.com/therneau/survival/blob/b76de62301f2ed4efcdbd8c062acc6759a54e511/man/colon.Rd" target="_blank" rel="noopener noreferrer">Trial source<svg aria-hidden="true"><use href="icons.svg#link"/></svg></a>
+      </div>
+      <p id="trialStatus" role="status">Loading follow-up data…</p>
+      <div id="trialData" hidden>
+        <div class="charts">
+          <article class="card">
+            <div class="row">
+              <h2>Overall survival</h2>
+              <div class="switch" role="group" aria-label="Survival time point">
+                <button data-year="1">1 year</button>
+                <button data-year="3">3 years</button>
+                <button data-year="5">5 years</button>
+              </div>
+            </div>
+            <div class="legend"><span><i></i>Kaplan–Meier</span><span><i class="interval"></i>95% confidence interval</span></div>
+            <div id="curve"></div>
+            <p class="subtitle">Quarterly estimates joined for display. Time is measured from the trial baseline.</p>
+          </article>
+          <article class="card" aria-live="polite" aria-atomic="true">
+            <h2 id="landmark"></h2>
+            <strong id="estimate"></strong>
+            <p id="interval"></p>
+            <dl id="followCounts">
+              <div><dt>Participants at baseline</dt><dd id="participants"></dd></div>
+              <div><dt>At risk before this time</dt><dd id="atRisk"></dd></div>
+              <div><dt>Days since baseline</dt><dd id="days"></dd></div>
+            </dl>
+            <p class="subtitle">Participants contribute follow-up until death or last contact. Loss to follow-up is treated as censoring.</p>
+          </article>
+        </div>
+        <div class="lab">
+          <article class="card">
+            <h2>Three-year mortality model</h2>
+            <p class="subtitle" id="known"></p>
+            <dl id="performance">
+              <div><dt>Mean ROC AUC ± fold SD</dt><dd id="trialAuc"></dd></div>
+              <div><dt>Logistic regression Brier score</dt><dd id="trialBrier"></dd></div>
+              <div><dt>Class prior Brier score</dt><dd id="trialPrior"></dd></div>
+            </dl>
+            <p class="subtitle">Five-fold internal validation. Lower Brier scores indicate less error. The prediction horizon stays at three years when you explore other times above.</p>
+          </article>
+          <article class="card">
+            <h2>Predicted and observed mortality</h2>
+            <p class="subtitle">Five groups ordered by held-out prediction, from lowest to highest.</p>
+            <table id="bands">
+              <thead><tr><th>Group</th><th>Cases</th><th>Predicted</th><th>Observed</th></tr></thead>
+              <tbody id="bandRows"></tbody>
+            </table>
+          </article>
+        </div>
+        <aside><svg aria-hidden="true"><use href="icons.svg#info"/></svg>
+          <div><h2>How this trial differs from the overview</h2>
+            <p>The trial records time to death or last contact. The original dataset has only a status label. The cohorts stay separate, and this experiment cannot establish the original model’s validity or guide individual care.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
     <section id="methods" hidden>
       <div class="intro"><div><h1>Methodology</h1><p>What the data can tell us and how the experiment works.</p></div></div>
       <aside><svg aria-hidden="true"><use href="icons.svg#info"/></svg>
-        <div><h2>Scope of the analysis</h2>
+        <div><h2>Overview and model lab</h2>
           <p>Every record describes a diagnosed case. The dataset has no cancer-free comparison group, defined survival horizon or censoring indicator. The labels cannot establish cancer risk or an individual prognosis.</p>
         </div>
       </aside>
@@ -188,13 +252,18 @@
           <p>The baseline gives every case the training survival fraction. Logistic regression estimates a linear relationship in log odds. Class balancing gives more weight to rare labels. Boosted trees can capture interactions.</p>
         </article>
         <article class="card"><h2>04 &nbsp; Read the metrics</h2>
-          <p>ROC AUC measures how often a randomly chosen Survived case ranks above a Deceased case, giving ties half credit. A constant score gets 0.5. The fold standard deviation (SD) describes variation across splits.</p>
+          <p>ROC AUC measures how often a randomly chosen Survived case ranks above a Deceased case, giving ties half credit. A constant score gets 0.5. Fold SD describes variation across splits. Test confidence intervals condition on each fitted model and exclude training uncertainty.</p>
           <p>Balanced accuracy averages recall across the two labels. The Brier score measures mean squared error between scores and binary outcomes. Neither metric establishes clinical validity.</p>
         </article>
       </div>
+      <article class="card trial-note">
+        <h2>Separate follow-up study</h2>
+        <p>Only the death endpoint from the historical colon trial enters this analysis. The survival curve uses all 929 participants and assumes independent censoring. Shading represents pointwise 95% intervals computed using the log-log Greenwood method.</p>
+        <p>The three-year classifier uses age, recorded sex, obstruction, perforation, adherence to nearby organs, time from surgery to registration, local spread and tumor differentiation. Each fold learns missing differentiation values from the training mode. Conflicting lymph node fields and treatment assignment are excluded.</p>
+      </article>
       <article class="card provenance"><h2>Report provenance</h2><p id="versions"></p><p>Dataset SHA-256 &nbsp;<code id="hash"></code></p></article>
     </section>
   </main>
-  <footer class="shell">Educational analysis only. The source has no defined follow-up period. Do not use for medical decisions.</footer>
+  <footer class="shell">Educational analysis only. Do not use for medical decisions.</footer>
 </body>
 </html>

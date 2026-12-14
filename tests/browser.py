@@ -82,8 +82,31 @@ def check_models(page: Page) -> None:
     expect(page.locator("#models")).to_be_visible()
 
 
+def check_trial(page: Page) -> None:
+    page.get_by_role("link", name="Follow-up").click()
+    expect(page.locator("#participants")).to_have_text("929")
+    expect(page.locator("#trialAuc")).to_have_text("0.632 ± 0.029")
+    expect(page.locator("#curve svg")).to_be_visible()
+    expect(page.locator("#bandRows tr")).to_have_count(5)
+    for year, estimate, risk in [(1, "91.6%", "852"), (5, "56.4%", "511"), (3, "67.5%", "626")]:
+        button = page.locator(f"[data-year='{year}']")
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#estimate")).to_have_text(estimate)
+        expect(page.locator("#atRisk")).to_have_text(risk)
+        expect(page.locator("#trialBrier")).to_have_text("0.2102")
+        expect(page.locator("#curve svg")).to_have_attribute(
+            "aria-label", f"Estimated survival at {year * 365} days is {estimate}"
+        )
+
+
 def check_layout(page: Page) -> None:
-    pages = {"Overview": "Cohort overview", "Model lab": "Model lab", "Methodology": "Methodology"}
+    pages = {
+        "Overview": "Cohort overview",
+        "Model lab": "Model lab",
+        "Follow-up": "Survival over time",
+        "Methodology": "Methodology",
+    }
     for width in (320, 390, 600, 768, 912, 1024, 1440):
         page.set_viewport_size({"width": width, "height": 850})
         for name, heading in pages.items():
@@ -111,17 +134,24 @@ def run() -> None:
         page.goto(url)
         check_overview(page)
         check_models(page)
+        check_trial(page)
         check_layout(page)
         assert all(req.startswith(url) and "dataset.csv" not in req for req in requests)
         assert not errors, errors
         assert page.request.get(url + "dataset.csv").status == 404
+        page.route("**/trial.json", lambda route: route.fulfill(json={"schema": 0}))
+        page.goto(url + "#follow-up")
+        page.reload()
+        expect(page.locator("#trialStatus")).to_contain_text("Follow-up data unavailable")
+        page.get_by_role("link", name="Overview", exact=True).click()
+        expect(page.locator("#total")).to_have_text("89,945")
         page.route("**/report.json", lambda route: route.fulfill(json={"schema": 0}))
         page.reload()
-        expect(page.get_by_role("status")).to_contain_text("Analysis unavailable")
+        expect(page.locator("#loading")).to_contain_text("Analysis unavailable")
         expect(page.locator("#overview")).to_be_hidden()
         browser.close()
         server.shutdown()
-        print("Passed overview, export, model thresholds, navigation, layout, privacy and error checks.")
+        print("Passed overview, export, model thresholds, trial, navigation, layout, privacy and error checks.")
 
 
 if __name__ == "__main__":

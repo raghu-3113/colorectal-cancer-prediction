@@ -128,3 +128,45 @@ export function donut(host, rows, total) {
   }
   host.replaceChildren(chart, list);
 }
+
+export function survivalPlot(host, points, selected) {
+  const width = host.clientWidth;
+  if (!width) return;
+  const height = host.clientHeight;
+  const left = 47;
+  const bottom = height - 29;
+  const x = point => left + (width - left - 17) * point.quarter / 20;
+  const y = value => 15 + (1 - value) * (bottom - 15) / 0.6;
+  const label = "Estimated survival at " + selected.day + " days is " + percent(selected.estimate);
+  const chart = shape("svg", {
+    viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": label,
+  });
+  for (let pct = 40; pct <= 100; pct += 10) {
+    const level = y(pct / 100);
+    chart.append(
+      shape("line", { x1: left, x2: width - 17, y1: level, y2: level }),
+      shape("text", { x: left - 10, y: level + 4, "text-anchor": "end" }, pct + "%"),
+    );
+  }
+  for (const point of points.filter(point => point.quarter % 4 === 0)) {
+    const year = point.quarter / 4;
+    chart.append(shape("text", { x: x(point), y: bottom + 24, "text-anchor": "middle" },
+      year === 0 ? "Start" : year + "y"));
+  }
+  const coords = (rows, field) => rows.map(p => x(p) + "," + y(p[field])).join(" ");
+  chart.append(
+    shape("polygon", {
+      points: coords(points, "upper") + " " + coords([...points].reverse(), "lower"),
+      fill: "var(--survived)", opacity: 0.2,
+    }),
+    shape("polyline", {
+      points: coords(points, "estimate"), fill: "none", stroke: "var(--accent)", "stroke-width": 2.6,
+    }),
+    shape("line", { class: "marker", x1: x(selected), x2: x(selected), y1: y(selected.estimate), y2: bottom }),
+    shape("circle", {
+      cx: x(selected), cy: y(selected.estimate), r: 6, fill: "var(--accent)",
+      stroke: "var(--surface)", "stroke-width": 2.5,
+    }),
+  );
+  host.replaceChildren(chart);
+}
