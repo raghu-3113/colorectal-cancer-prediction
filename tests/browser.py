@@ -1,0 +1,125 @@
+"""End-to-end checks on an isolated static server. Run with python tests/browser.py."""
+
+import csv
+import json
+import os
+import shutil
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import Page, expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+REPORT = json.loads((WEB / "report.json").read_text())
+
+
+def check_overview(page: Page) -> None:
+    expect(page.locator("#total")).to_have_text("89,945")
+    expect(page.locator("#reset")).to_be_disabled()
+    expect(page.locator("#groups tr")).to_have_count(7)
+    page.locator("#group").select_option("stage")
+    expect(page.locator("#groups tr")).to_have_count(4)
+    page.locator("#group").select_option("region")
+    expect(page.locator("#groups tr")).to_have_count(5)
+    page.locator("#shares").click()
+    expect(page.locator("#bars")).to_contain_text("100%")
+    page.locator("#bars g").first.focus()
+    expect(page.locator(".tip")).to_contain_text("North America · 31,537 records")
+    page.keyboard.press("Escape")
+    expect(page.locator(".tip")).to_be_hidden()
+    page.locator("#ring li").nth(1).focus()
+    expect(page.locator("#ring svg text").first).to_have_text("26,869")
+    page.locator("#region").select_option("Europe")
+    expect(page.locator("#barTitle")).to_have_text("Survival status by age group")
+    expect(page.locator("#bars g")).to_have_count(7)
+    page.locator("#stage").select_option("IV")
+    page.locator("#age").select_option("30")
+    rows = [row for row in REPORT["cohorts"] if
+            (row["region"], row["stage"], row["age"]) == ("Europe", "IV", 30)]
+    assert len(rows) == 1
+    row = rows[0]
+    total = row["survived"] + row["deceased"]
+    expect(page.locator("#total")).to_have_text(f"{total:,}")
+    expect(page.locator("#late")).to_have_text("100.0%")
+    expect(page.locator("#survivedCount")).to_have_text(f"{row['survived']:,} records")
+    with page.expect_download() as event:
+        page.locator("#export").click()
+    with event.value.path().open(encoding="utf-8-sig") as downloaded:
+        assert list(csv.reader(downloaded)) == [
+            ["Region", "Stage", "Age group", "Survived", "Deceased", "Total"],
+            ["Europe", "IV", "30–39", str(row["survived"]), str(row["deceased"]), str(total)],
+        ]
+    page.locator("#reset").click()
+    expect(page.locator("#total")).to_have_text("89,945")
+    page.locator("#counts").click()
+    page.locator("#theme").click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.locator("#theme").click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+
+
+def check_models(page: Page) -> None:
+    page.get_by_role("link", name="Model lab").click()
+    expect(page.locator("#results tr")).to_have_count(4)
+    experiment = REPORT["evaluation"]
+    positives = experiment["test_survived"]
+    negatives = experiment["test_size"] - positives
+    for name, model in experiment["models"].items():
+        page.locator("#classifier").select_option(label=name)
+        for cutoff in (50, 0, 74, 75, 100):
+            page.locator("#threshold").fill(str(cutoff))
+            tp = model["thresholds"]["tp"][cutoff]
+            fp = model["thresholds"]["fp"][cutoff]
+            for key, expected in {"tp": tp, "fp": fp, "fn": positives - tp, "tn": negatives - fp}.items():
+                expect(page.locator(f"#{key}")).to_have_text(f"{expected:,}")
+            expect(page.locator("#cutoff")).to_have_text(f"{cutoff / 100:.2f}")
+    page.get_by_role("link", name="Methodology").click()
+    expect(page.locator("#hash")).to_have_text(REPORT["sha256"])
+    page.go_back()
+    expect(page.locator("#models")).to_be_visible()
+
+
+def check_layout(page: Page) -> None:
+    for width in (320, 390, 600, 768, 912, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 850})
+        for name in ("Overview", "Model lab", "Methodology"):
+            page.get_by_role("navigation").get_by_text(name, exact=True).click()
+            expect(page.locator("main h1:visible")).to_have_count(1)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, name)
+            for table in page.locator(".scroll:visible").all():
+                assert table.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, name)
+
+
+def run() -> None:
+    handler = partial(SimpleHTTPRequestHandler, directory=str(WEB))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/"
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"))
+        page = browser.new_page(color_scheme="light")
+        errors = []
+        requests = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+        page.on("request", lambda req: requests.append(req.url))
+        page.goto(url)
+        check_overview(page)
+        check_models(page)
+        check_layout(page)
+        assert all(req.startswith(url) and "dataset.csv" not in req for req in requests)
+        assert not errors, errors
+        assert page.request.get(url + "dataset.csv").status == 404
+        page.route("**/report.json", lambda route: route.fulfill(json={"schema": 0}))
+        page.reload()
+        expect(page.get_by_role("status")).to_contain_text("Analysis unavailable")
+        expect(page.locator("#overview")).to_be_hidden()
+        browser.close()
+        server.shutdown()
+        print("Passed overview, export, model thresholds, navigation, layout, privacy and error checks.")
+
+
+if __name__ == "__main__":
+    run()
